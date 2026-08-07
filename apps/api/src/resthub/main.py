@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from resthub.api.routes.health import router as health_router
+from resthub.api.routes.menu import router as menu_router
 from resthub.core.config import settings
 
 
@@ -20,6 +21,7 @@ def create_app() -> FastAPI:
     )
 
     app.include_router(health_router)
+    app.include_router(menu_router)
 
     return app
 
