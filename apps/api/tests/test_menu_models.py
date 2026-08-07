@@ -1,10 +1,11 @@
-"""Model-layer invariants: exclusive price rule, slug generation, availability."""
+"""Model-layer invariants: exclusive price rule, slug generation, availability, seed."""
 
 from decimal import Decimal
 
 import pytest
+from sqlmodel import select
 
-from resthub.models.menu import ensure_exclusive_price, slugify
+from resthub.models.menu import Category, Product, ProductVariant, ensure_exclusive_price, slugify
 from tests.conftest import add_category, add_product, add_variant
 
 
@@ -55,3 +56,37 @@ class TestAvailabilityFlag:
         )
         session.refresh(product)
         assert product.is_available is False
+
+
+class TestSeedInvariants:
+    def test_seeded_catalog_has_both_price_rules(self, session) -> None:
+        from scripts.seed import seed
+
+        seed(session)
+
+        products = session.exec(select(Product)).all()
+        variants = session.exec(select(ProductVariant)).all()
+
+        by_name = {p.name: p for p in products}
+        assert "Plato de cecinas" in by_name
+        assert by_name["Plato de cecinas"].price == Decimal("30.00")
+        assert "Fuente de cecinas" in by_name
+        assert by_name["Fuente de cecinas"].price is None
+
+        fuente_variants = [v for v in variants if v.product_id == by_name["Fuente de cecinas"].id]
+        assert sorted([v.price for v in fuente_variants]) == [Decimal("40.00"), Decimal("60.00")]
+
+    def test_seeded_slugs_unique_and_exclusive_rule_holds(self, session) -> None:
+        from scripts.seed import seed
+
+        seed(session)
+
+        categories = session.exec(select(Category)).all()
+        slugs = [c.slug for c in categories]
+        assert len(slugs) == len(set(slugs))
+
+        products = session.exec(select(Product)).all()
+        variants = session.exec(select(ProductVariant)).all()
+        varianted_ids = {v.product_id for v in variants}
+        for product in products:
+            ensure_exclusive_price(product.price, 1 if product.id in varianted_ids else 0)
