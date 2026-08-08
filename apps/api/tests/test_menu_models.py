@@ -5,7 +5,7 @@ from decimal import Decimal
 import pytest
 from sqlmodel import select
 
-from resthub.models.menu import Category, Product, ProductVariant, ensure_exclusive_price, slugify
+from resthub.models.menu import Category, Product, ProductVariant, ensure_exclusive_price, slugify, unique_slug
 from tests.conftest import add_category, add_product, add_variant
 
 
@@ -15,10 +15,10 @@ class TestExclusivePriceRule:
             ensure_exclusive_price(Decimal("30"), 1)
 
     def test_allows_own_price_without_variants(self) -> None:
-        ensure_exclusive_price(Decimal("30"), 0)
+        assert ensure_exclusive_price(Decimal("30"), 0) is None
 
     def test_allows_variants_without_own_price(self) -> None:
-        ensure_exclusive_price(None, 2)
+        assert ensure_exclusive_price(None, 2) is None
 
     def test_varianted_product_has_none_price(self, session) -> None:
         category = add_category(session, name="Cecinas")
@@ -46,6 +46,9 @@ class TestSlugUniqueness:
         assert first.slug == "entradas"
         assert second.slug == "entradas-2"
         assert first.slug != second.slug
+
+    def test_escalates_past_second_collision(self) -> None:
+        assert unique_slug("parrilla", {"parrilla", "parrilla-2"}) == "parrilla-3"
 
 
 class TestAvailabilityFlag:
