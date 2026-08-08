@@ -3,6 +3,7 @@
 import re
 from decimal import Decimal
 
+from sqlalchemy import Column, Numeric
 from sqlmodel import Field, SQLModel
 
 
@@ -48,7 +49,7 @@ class Product(SQLModel, table=True):
     category_id: int = Field(foreign_key="category.id", index=True)
     name: str
     description: str | None = None
-    price: Decimal | None = None
+    price: Decimal | None = Field(default=None, sa_column=Column(Numeric(10, 2), nullable=True))
     is_available: bool = True
     image_url: str | None = None
     sort_order: int = 0
@@ -62,6 +63,6 @@ class ProductVariant(SQLModel, table=True):
     id: int | None = Field(default=None, primary_key=True)
     product_id: int = Field(foreign_key="product.id", index=True)
     name: str
-    price: Decimal
+    price: Decimal = Field(sa_column=Column(Numeric(10, 2), nullable=False))
     is_available: bool = True
     sort_order: int = 0
