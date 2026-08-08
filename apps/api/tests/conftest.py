@@ -37,8 +37,12 @@ def session() -> Generator[Session]:
         poolclass=StaticPool,
     )
     SQLModel.metadata.create_all(engine)
-    with Session(engine) as db:
-        yield db
+    try:
+        with Session(engine) as db:
+            yield db
+    finally:
+        # Release the pooled SQLite connection so no connection is left unclosed.
+        engine.dispose()
 
 
 @pytest.fixture()
