@@ -4,7 +4,7 @@ Backend for the RestHub restaurant platform: FastAPI + SQLModel + Alembic, manag
 
 ## Stack
 
-- **Python 3.13** (managed by UV — see `.python-version` in the repo root)
+- **Python 3.14** (managed by UV — see `.python-version` in the repo root)
 - **FastAPI** + **Pydantic v2 / pydantic-settings**
 - **SQLModel** (SQLAlchemy + Pydantic) + **Alembic** migrations
 - **PostgreSQL** + **Redis** via Docker Compose (see root `docker-compose.yml`)
