@@ -1,0 +1,34 @@
+# Local Pi runtime state
+.atl/
+
+# CodeGraph index — per-checkout, never shared or committed
+.codegraph/
+
+# Python / UV
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+uv.lock.egg-info/
+.coverage
+.coverage.*
+htmlcov/
+
+# Environment — never commit real secrets
+.env
+.env.*
+!.env.example
+
+# Node / Next.js (web app)
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Logs / misc
+*.log
+.DS_Store
