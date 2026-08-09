@@ -17,12 +17,14 @@ from resthub.models.menu import (
     Product,
     ProductVariant,
     ensure_exclusive_price,
+    ensure_price_precision,
     slugify,
     unique_slug,
 )
 
 CECINAS_OWN_PRICE = Decimal("30.00")
 FUENTE_VARIANT_PRICES = (Decimal("40.00"), Decimal("60.00"))
+CHICHA_PRICE = Decimal("8.00")
 
 
 def seed(session: Session) -> None:
@@ -40,6 +42,7 @@ def seed(session: Session) -> None:
     session.flush()
 
     ensure_exclusive_price(CECINAS_OWN_PRICE, 0)
+    ensure_price_precision(CECINAS_OWN_PRICE)
     plato = Product(
         category_id=cecinas.id,
         name="Plato de cecinas",
@@ -63,6 +66,7 @@ def seed(session: Session) -> None:
     session.flush()
 
     for index, price in enumerate(FUENTE_VARIANT_PRICES, start=1):
+        ensure_price_precision(price)
         session.add(
             ProductVariant(
                 product_id=fuente.id,
@@ -74,12 +78,13 @@ def seed(session: Session) -> None:
         )
 
     # Agotado demo row: pins the "included, flagged false" spec scenario.
+    ensure_price_precision(CHICHA_PRICE)
     session.add(
         Product(
             category_id=bebidas.id,
             name="Chicha morada",
             description="Refresco clásico de maíz morado.",
-            price=Decimal("8.00"),
+            price=CHICHA_PRICE,
             is_available=False,
             sort_order=1,
         )

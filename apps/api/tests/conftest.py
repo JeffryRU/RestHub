@@ -23,6 +23,7 @@ from resthub.models.menu import (
     Product,
     ProductVariant,
     ensure_exclusive_price,
+    ensure_price_precision,
     slugify,
     unique_slug,
 )
@@ -82,6 +83,7 @@ def add_product(
 ) -> Product:
     """Create an own-price or varianted product (price None) under a category."""
     ensure_exclusive_price(price, 0)
+    ensure_price_precision(price)
     product = Product(
         category_id=category.id,
         name=name,
@@ -107,6 +109,7 @@ def add_variant(
 ) -> ProductVariant:
     """Create a variant under a product, enforcing the exclusive-price rule."""
     ensure_exclusive_price(product.price, 1)
+    ensure_price_precision(price)
     variant = ProductVariant(
         product_id=product.id,
         name=name,

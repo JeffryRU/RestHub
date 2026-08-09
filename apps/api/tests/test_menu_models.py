@@ -5,7 +5,15 @@ from decimal import Decimal
 import pytest
 from sqlmodel import select
 
-from resthub.models.menu import Category, Product, ProductVariant, ensure_exclusive_price, slugify, unique_slug
+from resthub.models.menu import (
+    Category,
+    Product,
+    ProductVariant,
+    ensure_exclusive_price,
+    ensure_price_precision,
+    slugify,
+    unique_slug,
+)
 from tests.conftest import add_category, add_product, add_variant
 
 
@@ -26,6 +34,31 @@ class TestExclusivePriceRule:
         add_variant(session, product=product, name="Mediana", price=Decimal("40.00"))
         session.refresh(product)
         assert product.price is None
+
+
+class TestPricePrecision:
+    """The numeric(10, 2) column is enforced by PostgreSQL only; sqlite ignores it."""
+
+    def test_rejects_third_decimal(self) -> None:
+        with pytest.raises(ValueError):
+            ensure_price_precision(Decimal("30.005"))
+
+    def test_rejects_ninth_integer_digit(self) -> None:
+        with pytest.raises(ValueError):
+            ensure_price_precision(Decimal("100000000"))
+
+    def test_rejects_non_finite(self) -> None:
+        with pytest.raises(ValueError):
+            ensure_price_precision(Decimal("NaN"))
+
+    def test_allows_two_decimals(self) -> None:
+        assert ensure_price_precision(Decimal("30.00")) is None
+
+    def test_allows_largest_representable_price(self) -> None:
+        assert ensure_price_precision(Decimal("99999999.99")) is None
+
+    def test_allows_absent_price(self) -> None:
+        assert ensure_price_precision(None) is None
 
 
 class TestSlugify:

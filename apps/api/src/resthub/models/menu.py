@@ -29,6 +29,27 @@ def ensure_exclusive_price(price: Decimal | None, n_variants: int) -> None:
         raise ValueError("own price XOR variants, never both")
 
 
+# Mirrors the numeric(10, 2) price columns: 10 total digits, 2 of them decimal.
+PRICE_MAX_DECIMAL_PLACES = 2
+PRICE_UPPER_BOUND = Decimal("100000000")  # 10 - 2 = 8 integer digits
+
+
+def ensure_price_precision(price: Decimal | None) -> None:
+    """Raise ``ValueError`` when a price does not fit the numeric(10, 2) columns.
+
+    PostgreSQL rejects these values on its own, but the sqlite test engine ignores
+    precision and scale, so the invariant is enforced here to stay provable.
+    """
+    if price is None:
+        return
+    if not price.is_finite():
+        raise ValueError("price must be a finite decimal")
+    if -price.as_tuple().exponent > PRICE_MAX_DECIMAL_PLACES:
+        raise ValueError("price allows at most 2 decimal places")
+    if price.copy_abs() >= PRICE_UPPER_BOUND:
+        raise ValueError("price allows at most 8 integer digits")
+
+
 class Category(SQLModel, table=True):
     """A menu category grouping products."""
 
