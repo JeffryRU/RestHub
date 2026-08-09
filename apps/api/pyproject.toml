@@ -18,8 +18,11 @@ dev = [
     "pytest>=8.3",
     "pytest-asyncio>=0.24",
     "httpx>=0.28",
-    "ruff>=0.8",
+    # Nothing imports httpx2 directly: Starlette's TestClient auto-detects it when
+    # installed and uses it as the transport, which clears StarletteDeprecationWarning.
+    # It is httpx's maintained successor (github.com/pydantic/httpx2), not a fork.
     "httpx2>=2.9.1",
+    "ruff>=0.8",
     "pytest-cov>=7.1.0",
 ]
 
