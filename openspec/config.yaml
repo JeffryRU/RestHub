@@ -3,8 +3,10 @@ schema: spec-driven
 context: |
   RestHub — restaurant platform monorepo. Backend apps/api live: FastAPI +
   SQLModel + Alembic, Python 3.13 via UV, Ruff lint/format, pytest. Web
-  apps/web planned: Next.js + TypeScript + Tailwind. Postgres + Redis via
-  docker compose.
+  apps/web live: Next.js App Router + TypeScript + Tailwind v4, pnpm
+  workspace, Clean + Screaming layers, Vitest for domain/infrastructure
+  units. Postgres + Redis via docker compose (backend); apps/web has no
+  server-side persistence.
 
 rules:
   proposal:
