@@ -1,7 +1,12 @@
 "use client"; // Error boundaries must be Client Components.
 
 /**
- * Never prints `error.message` — it can carry the internal base URL.
+ * `error` is deliberately never destructured or rendered: it can carry the
+ * internal base URL or a raw parser message (menu-api.ts's own
+ * MenuUnavailableError comment states the same rule from the throw side).
+ * Only the full type is kept, matching the Error prop Next.js always
+ * passes to error.js.
+ *
  * `retry()`, not `reset()`: `retry` re-fetches and re-renders the segment
  * (Next.js 16.3 error.js reference), which is what "Reintentar" must do
  * once the backend recovers; `reset()` only clears local error state
