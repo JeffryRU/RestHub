@@ -12,7 +12,9 @@ import type { CategoryWire, MenuWire, ProductVariantWire, ProductWire } from "./
 function mapPricing(product: ProductWire): Pricing {
   if (product.variants.length > 0) {
     const [first, ...rest] = product.variants.map(mapVariant);
-    return { kind: "variants", variants: [first as Variant, ...rest] };
+    if (first !== undefined) {
+      return { kind: "variants", variants: [first, ...rest] };
+    }
   }
 
   if (product.price !== null) {
