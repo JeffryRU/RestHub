@@ -41,4 +41,19 @@ describe("fetchPublicMenu", () => {
 
     await expect(fetchPublicMenu()).rejects.toBeInstanceOf(MenuUnavailableError);
   });
+
+  it("throws MenuUnavailableError when a 200 response body is not valid JSON", async () => {
+    globalThis.fetch = vi.fn(async () => new Response("<html>not json</html>", { status: 200 })) as typeof fetch;
+
+    await expect(fetchPublicMenu()).rejects.toBeInstanceOf(MenuUnavailableError);
+  });
+
+  it("never leaks the raw parse error message on a malformed body", async () => {
+    globalThis.fetch = vi.fn(async () => new Response("not json", { status: 200 })) as typeof fetch;
+
+    await expect(fetchPublicMenu()).rejects.toSatisfy((error: unknown) => {
+      const message = error instanceof Error ? error.message : String(error);
+      return !message.includes("JSON") && !message.includes("Unexpected token");
+    });
+  });
 });
