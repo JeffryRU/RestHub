@@ -1,5 +1,7 @@
-// Temporary placeholder. Replaced by a redirect('/menu') in the next
-// slice (web-public-menu), once app/menu/page.tsx exists to redirect to.
+import { redirect } from "next/navigation";
+
+// Temporary redirect, not permanent: a 308 is cached by browsers effectively
+// forever and cannot be recalled, and `/` is a plausible future landing page.
 export default function RootPage() {
-  return null;
+  redirect("/menu");
 }

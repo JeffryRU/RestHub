@@ -4,6 +4,9 @@
 # CodeGraph index — per-checkout, never shared or committed
 .codegraph/
 
+# Agent session state — local to one machine
+.claude/
+
 # Python / UV
 __pycache__/
 *.py[cod]
@@ -17,6 +20,9 @@ uv.lock.egg-info/
 .coverage.*
 htmlcov/
 
+# Local SQLite dev databases — the real database is PostgreSQL
+*.db
+
 # Environment — never commit real secrets
 .env
 .env.*
@@ -28,6 +34,9 @@ node_modules/
 out/
 *.tsbuildinfo
 next-env.d.ts
+
+# Playwright browser cache and run output
+.playwright/
 
 # Logs / misc
 *.log
