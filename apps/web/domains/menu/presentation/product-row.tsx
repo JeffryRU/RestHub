@@ -20,7 +20,7 @@ export function ProductRow({ product }: { product: Product }) {
 
   return (
     <li className="border-t border-ground-raised/60 py-3.5">
-      {product.imageUrl !== null && (
+      {product.imageUrl !== null ? (
         // next/image requires an allowlisted remotePatterns host; none is
         // chosen yet (design.md, "plain <img> this slice").
         // eslint-disable-next-line @next/next/no-img-element
@@ -30,6 +30,16 @@ export function ProductRow({ product }: { product: Product }) {
           loading="lazy"
           decoding="async"
           className="mb-2 aspect-video w-full rounded-sm object-cover"
+        />
+      ) : (
+        // A null image_url is a deliberate placeholder slot, never an
+        // omitted one (spec: "Null image_url renders a deliberate
+        // placeholder"). Decorative like the real <img alt="">, so it stays
+        // out of the accessibility tree instead of announcing filler text.
+        <div
+          data-testid="product-image-placeholder"
+          aria-hidden="true"
+          className="mb-2 aspect-video w-full rounded-sm bg-ground-raised/60"
         />
       )}
       <div className="flex items-baseline gap-4">
