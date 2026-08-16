@@ -137,3 +137,14 @@ Three bounded items closing the remaining verify-report gaps left explicitly out
 - [x] D.3 Record the "Usable at 360px" scenario as an accepted deviation in `apply-progress.md` — no Playwright/Puppeteer/Cypress in this repo (confirmed twice), adding one is out of scope for this closing batch. Requirement text left unchanged; CSS/layout reasoning against `design.md`'s own 360px math recorded as the substitute evidence; a future headless-browser harness recorded as the closing follow-up.
 
 **Closing batch finish line**: `pnpm --filter @resthub/web test` green (27/27, up from 25/25), `pnpm --filter @resthub/web lint` clean, spec wording matches its own accepted design decision, 360px gap explicitly recorded rather than silently unmentioned.
+
+## Follow-up Batch: 360px scenario measured with Playwright
+
+The closing batch's D.3 deviation named a Playwright harness as the follow-up needed to actually measure — not statically reason about — the "Usable at 360px" scenario. verify-report.md's SUGGESTION 1 pushed back that this follow-up had been carried across four verification sessions without being scheduled as real work. This batch schedules and closes it.
+
+- [x] E.1 Add `@playwright/test` as a devDependency of `apps/web`; `playwright install chromium`.
+- [x] E.2 `apps/web/playwright.config.ts` — separate runner from Vitest (`testDir: "./e2e"`, never matched by Vitest's `domains/**/*.test.{ts,tsx}` include glob). `webServer` starts only the Next.js dev server (same toolchain, genuinely reproducible); the backend is a separate Python/uv process documented in the config's own header comment with the exact manual commands, matching `README.md`'s dev loop.
+- [x] E.3 `apps/web/e2e/menu-360.spec.ts` — sets a 360px viewport, then measures: `document.documentElement.scrollWidth <= clientWidth` (no horizontal scroll); every top-level product row shares the same left offset (single column, not a grid/multi-column layout); every element matching a broad tappable-element selector has a `boundingBox()` of at least 44x44px. The happy-path `/menu` render has zero interactive elements today (grep-confirmed, read-only menu) — that fact is asserted explicitly rather than silently passed over.
+- [x] E.4 Proved the test can fail: temporarily added `min-width: 500px` to `body` in `globals.css`, re-ran, watched it fail with `document.documentElement.scrollWidth (500) must not exceed clientWidth (360)`, reverted, confirmed zero residual `git diff` and a passing re-run.
+
+**Follow-up batch finish line**: `pnpm --filter @resthub/web test:e2e` passes (1/1), the failure mode above was reproduced and reported, `pnpm --filter @resthub/web test` stays 27/27 (untouched, separate runner), `pnpm --filter @resthub/web lint` and `build` stay clean. The "Usable at 360px" scenario in `specs/web-public-menu/spec.md` is no longer an accepted deviation.

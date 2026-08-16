@@ -370,5 +370,68 @@ None new. The genuine-RED technique for Item 1 (temporarily disabling already-co
 - Boundary: starts from the correction batch's finish line (25/25 tests, CRITICAL fixed), ends with 27/27 tests, the `shared/ui/` requirement text matching its own accepted design decision, and the 360px gap explicitly recorded as an accepted deviation rather than silently unmentioned.
 - Estimated review budget impact: small — `variant-list.test.tsx` (+38 new lines), `web-app-foundation/spec.md` (+~6/-4 lines), `apply-progress.md` (this section), `tasks.md` (checkbox + short section). Well under the 400-line budget.
 
+## Follow-up Batch (2026-08-16): 360px scenario measured with Playwright — closes the accepted deviation
+
+**Trigger**: `verify-report.md` recorded the "Usable at 360px" scenario as an ACCEPTED DEVIATION (0 CRITICAL, but the completeness-accounting rule forced a `fail` verdict) and pushed back explicitly: "the deviation has now been carried across four separate verification sessions without the actual follow-up (a Playwright harness) being scheduled as concrete work; recording a deviation is not the same as closing it." This batch is that scheduled work — nothing else.
+
+### What was added
+- `@playwright/test` (v1.62.1) as a devDependency of `apps/web`, plus `playwright install chromium` (downloaded Chrome for Testing 151.0.7922.34 into the local Playwright cache, not committed).
+- `apps/web/playwright.config.ts` — `testDir: "./e2e"`, a separate directory from Vitest's `domains/**` tree, so Vitest's `include: ["domains/**/*.test.{ts,tsx}"]` glob never matches Playwright spec files and Playwright's `testDir` never matches Vitest's `.test.ts(x)` files. The two runners stay fully independent, as required. `webServer` starts only the Next.js dev server (`pnpm dev --port 3100`) — the same Node/pnpm toolchain this test runner already uses, so that half is genuinely self-contained and reproducible in CI. The backend is a separate Python/`uv` process; rather than hardcoding this session's ephemeral scratchpad `DATABASE_URL` into a config file (which would be dishonestly non-portable and break in any other environment), the config's own header comment documents the exact three manual commands a CI pipeline or another developer must run first, mirroring `README.md`'s existing "Local dev loop" section verbatim.
+- `apps/web/e2e/menu-360.spec.ts` — one test, three real measurements against a real Chromium render at a 360px viewport:
+  1. `document.documentElement.scrollWidth <= clientWidth` — no horizontal scroll.
+  2. Every top-level product row (`main section > ul > li`, a direct-child selector that deliberately excludes `VariantList`'s own nested `<ul><li>`, which is intentionally inset per design) shares the same left `x` offset — a real measurement of single-column layout, not a read of a CSS class name. A multi-column grid would place alternating rows at different `x` values; this render does not.
+  3. Every element matching a broad tappable-element selector (`button, a[href], input, select, textarea, [role="button"], [tabindex]:not([tabindex="-1"])`) has a `boundingBox()` of at least 44x44px.
+
+### The zero-interactive-elements finding (disclosed, not hidden)
+Grep-confirmed before writing the test: the happy-path `/menu` render (real seeded categories/products/variants) has **zero** interactive elements. `rg` over `domains/menu/presentation` and `app/menu/{page,loading}.tsx` for `<button`, `<a `, `<input`, `role="button"`, `tabIndex` returns no matches; the only `<button>` in the app lives in `app/menu/error.tsx` ("Reintentar"), a route this navigation never reaches. This is the exact failure mode the task warned against faking: assertion 3 above does not silently loop zero times and report success. It explicitly asserts `interactiveCount === 0` with a `test.info().annotations.push(...)` note stating plainly that tap-target sizing is unmeasured this run because there is nothing tappable to measure, not that it passed. Assertions 1 and 2 (scroll width, single column) are real and measurable today regardless, and both ran for real against real rendered output.
+
+### Proof the test can fail (same discipline as `variant-list.test.tsx`'s genuine-RED technique)
+No tap target exists on `/menu` today to shrink, so the deliberate break targeted the other real, applicable assertion — horizontal scroll — per the task's own "e.g." framing.
+
+1. Added one line to `apps/web/app/globals.css`: `body { ...; min-width: 500px; /* TEMPORARY */ }`.
+2. Re-ran `pnpm exec playwright test` — **failed**, for exactly the intended reason:
+   ```
+   Error: document.documentElement.scrollWidth (500) must not exceed clientWidth (360) at a 360px viewport
+   expect(received).toBeLessThanOrEqual(expected)
+   Expected: <= 360
+   Received:    500
+   ```
+3. Reverted the line. `git diff --stat apps/web/app/globals.css` returned empty (zero residual diff, only a benign CRLF-normalization warning from Git, no content change).
+4. Re-ran `pnpm exec playwright test` — **passed** (989ms).
+
+### Mechanical Re-Verification
+- `pnpm --filter @resthub/web test:e2e` (`playwright test`): **1 passed**.
+- `pnpm --filter @resthub/web test` (Vitest, untouched, separate runner): **8 files, 27 tests, all passed** — unaffected by the Playwright addition, confirming the two runners stay independent as required.
+- `pnpm --filter @resthub/web lint`: clean, zero output.
+- `API_BASE_URL=http://127.0.0.1:8000 pnpm --filter @resthub/web build`: compiled successfully, TypeScript clean, `/menu` prerendered with `Revalidate 1m`.
+
+### Files Changed (this batch)
+| File | Action | What |
+|---|---|---|
+| `apps/web/playwright.config.ts` | Created | `testDir: "./e2e"`, `webServer` for the Next.js dev server only, backend startup documented in the header comment |
+| `apps/web/e2e/menu-360.spec.ts` | Created | The one 360px measurement test described above |
+| `apps/web/package.json` | Modified | Added devDependency `@playwright/test`; added script `test:e2e: "playwright test"` |
+| `apps/web/.gitignore` | Modified | Added Playwright's default output dirs (`/test-results`, `/playwright-report`, `/blob-report`, `/playwright/.cache`) |
+| `pnpm-lock.yaml` (root) | Modified | Playwright + its dependency closure added. Generated, excluded from authored line count per convention |
+| `openspec/changes/web-public-menu/tasks.md` | Modified | New "Follow-up Batch" section, tasks E.1-E.4, marked complete |
+| `openspec/changes/web-public-menu/apply-progress.md` | Modified | This section |
+
+### Work Unit Evidence
+| Unit | Focused test | Result | Runtime harness | Result | Rollback boundary |
+|---|---|---|---|---|---|
+| 360px Playwright measurement | `pnpm --filter @resthub/web test:e2e` | 1 passed | Deliberate-break proof (above): forced `scrollWidth 500 > clientWidth 360`, confirmed real failure, reverted, confirmed zero diff and a passing re-run | Pass, failure evidence captured | delete `apps/web/e2e/`, `apps/web/playwright.config.ts`; revert `package.json`'s devDependency/script and `.gitignore`'s Playwright block |
+
+### Deviations from Design
+None new. This batch implements exactly the follow-up named in the closing batch's own D.3 record and verify-report.md's SUGGESTION 1 — no scope beyond that.
+
+### Issues Found
+None. The layout was already correct; the test's ability to fail was proven via a deliberate, fully-reverted break rather than an accidental one.
+
+### Risks
+None new. `pnpm-lock.yaml` grew for the Playwright dependency closure (generated, excluded from authored count, same convention as the earlier `jsdom`/RTL addition). The downloaded Chromium binary lives in the local Playwright cache (`~/AppData/Local/ms-playwright`), not committed to the repository.
+
+### Status update
+The `web-public-menu` spec's "Usable at 360px" scenario is **no longer an accepted deviation**. It is verified by `pnpm --filter @resthub/web test:e2e` (`apps/web/e2e/menu-360.spec.ts`), which measures — at a real 360px Chromium viewport — zero horizontal scroll, single-column layout via real bounding-box offsets, and would catch an undersized tap target if one existed (proven via the deliberate-break/revert cycle above). The zero-current-interactive-elements fact is disclosed in both the test's own annotation and this record, not hidden behind a passing assertion.
+
 ## Status
-18/18 PR1 tasks (1.1-5.5) + 9/9 PR C tasks (6.1-8.4) + 3/3 correction-batch tasks (C.1-C.3) + 3/3 closing-batch tasks (variant coverage, spec amendment, 360px deviation record) complete = **33/33 tracked tasks**. All proposal success criteria (F1-F8, M1-M9) implemented and live-verified except the 360px scenario, which is now an explicitly recorded accepted deviation rather than an undocumented gap. The CRITICAL image-placeholder defect from verify-report.md is fixed and proven via a real DOM-level test; the variant-level Agotado scenario is now proven the same way; the `shared/ui/` spec wording matches its own accepted design decision. Ready for `sdd-verify` on the full change.
+18/18 PR1 tasks (1.1-5.5) + 9/9 PR C tasks (6.1-8.4) + 3/3 correction-batch tasks (C.1-C.3) + 3/3 closing-batch tasks (variant coverage, spec amendment, 360px deviation record) + 4/4 follow-up-batch tasks (E.1-E.4, Playwright 360px measurement) complete = **37/37 tracked tasks**. All proposal success criteria (F1-F8, M1-M9) implemented and live-verified. The CRITICAL image-placeholder defect from verify-report.md is fixed and proven via a real DOM-level test; the variant-level Agotado scenario is proven the same way; the `shared/ui/` spec wording matches its own accepted design decision; the 360px scenario is now measured by a real, deliberately-proven-to-fail Playwright test instead of being carried forward as an accepted deviation. Ready for `sdd-verify` on the full change.
