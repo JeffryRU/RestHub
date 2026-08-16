@@ -1,10 +1,5 @@
 import type { Variant } from "../domain/menu";
-import {
-  AVAILABILITY_NAME_CLASS,
-  AVAILABILITY_PRICE_CLASS,
-  AVAILABILITY_RULE_CLASS,
-  describeAvailabilityTone,
-} from "./availability-tone";
+import { TONE_CLASSES } from "./availability-tone";
 import { PriceTag } from "./price-tag";
 import { SoldOutMark } from "./sold-out-mark";
 
@@ -18,20 +13,20 @@ export function VariantList({ variants }: { variants: readonly [Variant, ...Vari
   return (
     <ul className="mt-2 flex flex-col gap-2">
       {variants.map((variant) => {
-        const tone = describeAvailabilityTone(variant.available);
+        const tone = TONE_CLASSES[variant.available ? "available" : "soldOut"];
 
         return (
           <li
             key={variant.id}
-            className={`flex flex-wrap items-baseline gap-x-2 gap-y-1 border-l pl-3 ${AVAILABILITY_RULE_CLASS[tone]}`}
+            className={`flex flex-wrap items-baseline gap-x-2 gap-y-1 border-l pl-3 ${tone.rule}`}
           >
             <span
-              className={`min-w-0 flex-1 font-display text-[0.833rem] leading-tight ${AVAILABILITY_NAME_CLASS[tone]}`}
+              className={`min-w-0 flex-1 font-display text-[0.833rem] leading-tight ${tone.name}`}
             >
               {variant.name}
             </span>
             {!variant.available && <SoldOutMark />}
-            <span className={AVAILABILITY_PRICE_CLASS[tone]}>
+            <span className={tone.price}>
               <PriceTag pricing={{ kind: "fixed", amount: variant.amount }} />
             </span>
           </li>
