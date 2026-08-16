@@ -433,5 +433,79 @@ None new. `pnpm-lock.yaml` grew for the Playwright dependency closure (generated
 ### Status update
 The `web-public-menu` spec's "Usable at 360px" scenario is **no longer an accepted deviation**. It is verified by `pnpm --filter @resthub/web test:e2e` (`apps/web/e2e/menu-360.spec.ts`), which measures — at a real 360px Chromium viewport — zero horizontal scroll, single-column layout via real bounding-box offsets, and would catch an undersized tap target if one existed (proven via the deliberate-break/revert cycle above). The zero-current-interactive-elements fact is disclosed in both the test's own annotation and this record, not hidden behind a passing assertion.
 
+## Refactor Batch (2026-08-16): thermo-nuclear code-quality review of `domains/menu/presentation/` — net deletion
+
+**Trigger**: a code-quality review of `domains/menu/presentation/` produced three findings, all blocking except SUGGESTION-weight Finding 3, which fell out of Finding 2. `price-tag-view.ts`/`price-tag.tsx` were reviewed and explicitly excluded — `describePricing` earns its keep as an exhaustive switch over a discriminated union.
+
+### Finding 1 — deleted `menu-board-view.ts`
+`resolveMenuBoardView` existed only because jsdom/RTL were unavailable when it was written (its own doc comment said so); both landed later in commit `320343b`. It also duplicated a branch rather than removing one: `resolveMenuBoardView` computed `categories.length === 0` into a tagged union, then `MenuBoard` re-branched on `view.kind === "empty"` — same decision, two files. Its test (`menu-board-view.test.ts`) only proved a tagged union got constructed; spec M7 requires a **rendered** empty-state message, which nothing tested.
+
+RED→GREEN sequence actually followed:
+1. Wrote `menu-board.test.tsx` (RTL, `@vitest-environment jsdom`) against the **unmodified** `MenuBoard` (still importing `resolveMenuBoardView`) — both new assertions passed, proving the pre-refactor behavior is correct before touching it (9 files, 29 tests passed).
+2. Deleted `menu-board-view.ts` and `menu-board-view.test.ts`; inlined `menu.categories.length === 0 ? <EmptyMenu /> : (...)` directly into `MenuBoard`.
+3. Re-ran the suite: 7 files, 25 tests passed (27 − 2 deleted-file tests − 2 more deleted-file tests + 2 new tests = 25; see arithmetic in Files Changed below).
+
+`menu-board.test.tsx` asserts: (a) `{ categories: [] }` renders the literal text "El menú aún no está publicado." and nothing else; (b) a two-category menu renders an `<h2>` per category, in document order, and does not render the empty-state text.
+
+### Finding 2 — collapsed four `Record<AvailabilityTone, string>` into one `TONE_CLASSES`
+`AVAILABILITY_NAME_CLASS`, `AVAILABILITY_DESCRIPTION_CLASS`, `AVAILABILITY_PRICE_CLASS`, `AVAILABILITY_RULE_CLASS` were four parallel records keyed by the same `AvailabilityTone` type; `ProductRow` imported three, `VariantList` imported three, with nothing enforcing that a third tone would touch all four. Collapsed to:
+
+```ts
+export const TONE_CLASSES: Record<AvailabilityTone, ToneClasses> = {
+  available: { name: "text-bone", description: "text-bone-dim", price: "text-lima", rule: "border-lima/40" },
+  soldOut:   { name: "text-agotado", description: "text-agotado", price: "text-agotado", rule: "border-agotado/50" },
+};
+```
+
+Every class string kept byte-identical to the four-record version (diffed value-by-value before editing consumers). `product-row.tsx` and `variant-list.tsx` now take one import (`TONE_CLASSES`) and read `tone.name` / `tone.description` / `tone.price` / `tone.rule` instead of four separate lookups.
+
+### Finding 3 — deleted `describeAvailabilityTone`
+`describeAvailabilityTone(available)` only renamed `available ? "available" : "soldOut"`; its 12-line test asserted a ternary works. Once Finding 2 collapsed the lookup to one record, the ternary folds directly into the key expression at each call site: `TONE_CLASSES[product.available ? "available" : "soldOut"]` in `ProductRow`, `TONE_CLASSES[variant.available ? "available" : "soldOut"]` in `VariantList`. The design intent the deleted comment protected is preserved structurally, not just in prose: each component still reads its own `available` off its own domain data to pick the key; no shared component takes a boolean prop. Deleted `availability-tone.test.ts` alongside it.
+
+### Mechanical Re-Verification
+- `pnpm --filter @resthub/web test`: **7 files, 25 tests, all passed** (down from 8 files/27 tests: −2 deleted-file tests from `menu-board-view.test.ts`, −2 deleted-file tests from `availability-tone.test.ts`, +2 new tests in `menu-board.test.tsx` = 27 − 4 + 2 = 25).
+- `pnpm --filter @resthub/web lint`: clean, zero output.
+- `API_BASE_URL=http://127.0.0.1:8000 pnpm --filter @resthub/web build`: started a real backend (`uvicorn` against the seeded scratchpad SQLite DB, `DATABASE_URL` override per `README.md`'s dev loop) — compiled successfully, TypeScript clean, `/menu` prerendered with `Revalidate 1m` against live data. Backend process killed afterward (`taskkill` on the listening PID); confirmed port 8000 freed.
+- `pnpm --filter @resthub/web test:e2e` (`playwright test`), same live backend: **1 passed** (408ms) — the 360px measurement from the follow-up batch, confirming rendered output (layout, scroll, tap-target sizing) is unchanged by this refactor.
+- Grep-confirmed zero remaining references anywhere under `apps/web` to `describeAvailabilityTone`, `AVAILABILITY_(NAME|DESCRIPTION|PRICE|RULE)_CLASS`, `resolveMenuBoardView`, `MenuBoardView`, or `menu-board-view` before committing.
+
+### Net line delta
+`git diff --stat` across `apps/web/domains/menu/presentation/` (both commits combined): **79 insertions, 100 deletions — net −21 lines**. Confirmed a net deletion, not a rearrangement, per the review's framing.
+
+### Files Changed
+| File | Action | What |
+|---|---|---|
+| `apps/web/domains/menu/presentation/menu-board-view.ts` | Deleted | Finding 1 |
+| `apps/web/domains/menu/presentation/menu-board-view.test.ts` | Deleted | Finding 1 |
+| `apps/web/domains/menu/presentation/menu-board.tsx` | Modified | Finding 1 — inlined the ternary |
+| `apps/web/domains/menu/presentation/menu-board.test.tsx` | Created | Finding 1 — RTL coverage of the actually-rendered empty/non-empty states |
+| `apps/web/domains/menu/presentation/availability-tone.ts` | Modified | Findings 2 and 3 — one `TONE_CLASSES` record, `describeAvailabilityTone` removed |
+| `apps/web/domains/menu/presentation/availability-tone.test.ts` | Deleted | Finding 3 |
+| `apps/web/domains/menu/presentation/product-row.tsx` | Modified | Findings 2 and 3 — consumes `TONE_CLASSES` |
+| `apps/web/domains/menu/presentation/variant-list.tsx` | Modified | Findings 2 and 3 — consumes `TONE_CLASSES` |
+| `openspec/changes/web-public-menu/tasks.md` | Modified | New "Refactor Batch" section, tasks R.1-R.3 marked complete; amended 6.7's stale note |
+| `openspec/changes/web-public-menu/apply-progress.md` | Modified | This section |
+
+### Work Unit Evidence
+| Unit | Focused test | Result | Runtime harness | Result | Rollback boundary |
+|---|---|---|---|---|---|
+| R.1 empty-catalog inlining | `pnpm --filter @resthub/web test -- menu-board` | 2 passed | `pnpm --filter @resthub/web build` + `test:e2e` against live backend | build compiles, `/menu` prerenders, Playwright 1/1 | `git revert` the `refactor(web): render the empty-catalog branch instead of tagged-unioning it` commit |
+| R.2/R.3 tone collapse | `pnpm --filter @resthub/web test -- product-row variant-list` | 4 passed | same build + `test:e2e` run above (single combined verification pass) | same as above | `git revert` the `refactor(web): collapse the four availability-tone Records into one` commit |
+
+### Deviations from Design
+None. Pure internal refactor — no spec, class value, markup structure, or copy changed. `price-tag-view.ts`/`price-tag.tsx` deliberately untouched per the review's explicit scope boundary.
+
+### Issues Found
+None. Both commits passed the repository's pre-commit AI code-review gate (`STATUS: PASSED`) with zero required changes. One reviewer note on the second commit asked whether deleting `availability-tone.test.ts` alongside the lookup it tested was intentional — yes: the deleted test only covered the removed ternary function, not the `TONE_CLASSES` value shape, so no coverage of the actual class strings existed before or after this batch.
+
+### Risks
+None new. `TONE_CLASSES` class-string values were diffed byte-for-byte against the four deleted records before editing consumers, and the unchanged Playwright 360px measurement (assertion on real computed styles/layout) is independent corroboration that no visual regression landed.
+
+### TDD Cycle Evidence
+| Task | RED | GREEN | REFACTOR |
+|---|---|---|---|
+| R.1 | `menu-board.test.tsx` written first, run against still-present `menu-board-view.ts` — both cases already passed (proves correctness precedes deletion, not a literal red bar; the indirection being removed was inert, not broken) | Deleted `menu-board-view.ts`/`.test.ts`, inlined the ternary; suite re-run green (25/25) | No further extraction needed — the inline ternary is already the simplest form |
+| R.2/R.3 | No new test required — a data-shape collapse behind an unchanged public read pattern (`tone.<field>`); existing `product-row.test.tsx`/`variant-list.test.tsx` (rendered-DOM) plus the live Playwright 360px measurement serve as the safety net proving no visual change, per this task's explicit refactor-not-feature framing | `availability-tone.ts` rewritten to one `TONE_CLASSES` record; consumers updated; full suite + build + e2e re-run green | Byte-for-byte class-string diff performed before commit; none further needed |
+
 ## Status
-18/18 PR1 tasks (1.1-5.5) + 9/9 PR C tasks (6.1-8.4) + 3/3 correction-batch tasks (C.1-C.3) + 3/3 closing-batch tasks (variant coverage, spec amendment, 360px deviation record) + 4/4 follow-up-batch tasks (E.1-E.4, Playwright 360px measurement) complete = **37/37 tracked tasks**. All proposal success criteria (F1-F8, M1-M9) implemented and live-verified. The CRITICAL image-placeholder defect from verify-report.md is fixed and proven via a real DOM-level test; the variant-level Agotado scenario is proven the same way; the `shared/ui/` spec wording matches its own accepted design decision; the 360px scenario is now measured by a real, deliberately-proven-to-fail Playwright test instead of being carried forward as an accepted deviation. Ready for `sdd-verify` on the full change.
+18/18 PR1 tasks (1.1-5.5) + 9/9 PR C tasks (6.1-8.4) + 3/3 correction-batch tasks (C.1-C.3) + 3/3 closing-batch tasks (variant coverage, spec amendment, 360px deviation record) + 4/4 follow-up-batch tasks (E.1-E.4, Playwright 360px measurement) + 3/3 refactor-batch tasks (R.1-R.3, code-quality review) complete = **40/40 tracked tasks**. All proposal success criteria (F1-F8, M1-M9) implemented and live-verified. The CRITICAL image-placeholder defect from verify-report.md is fixed and proven via a real DOM-level test; the variant-level Agotado scenario is proven the same way; the `shared/ui/` spec wording matches its own accepted design decision; the 360px scenario is measured by a real Playwright test; and the presentation layer's duplicated empty-state branch and four parallel tone-class records are collapsed into single sources of truth, net −21 lines, with unchanged rendered output. Ready for `sdd-verify` on the full change.
