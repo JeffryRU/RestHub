@@ -1,0 +1,76 @@
+[project]
+name = "resthub-api"
+version = "0.1.0"
+description = "RestHub restaurant platform — backend API"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "sqlmodel>=0.0.22",
+    "pydantic-settings>=2.6",
+    "alembic>=1.14",
+    "python-multipart>=0.0.12",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "pytest-asyncio>=0.24",
+    "httpx>=0.28",
+    # Nothing imports httpx2 directly: Starlette's TestClient auto-detects it when
+    # installed and uses it as the transport, which clears StarletteDeprecationWarning.
+    # It is httpx's maintained successor (github.com/pydantic/httpx2), not a fork.
+    "httpx2>=2.9.1",
+    "ruff>=0.8",
+    "pytest-cov>=7.1.0",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/resthub"]
+
+[tool.uv]
+package = true
+
+# --- Ruff: lint + format ---
+[tool.ruff]
+target-version = "py314"
+line-length = 120
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",      # pycodestyle: errores
+    "W",      # pycodestyle: warnings
+    "F",      # Pyflakes: imports/variables sin usar, names sin definir
+    "I",      # isort: orden de imports
+    "UP",     # pyupgrade: sintaxis moderna
+    "B",      # flake8-bugbear: bugs reales
+    "SIM",    # flake8-simplify: código más legible
+    "A",      # flake8-builtins: no pisar builtins
+    "C4",     # comprehensions sobre map/filter
+    "ASYNC",  # flake8-async: riesgo de bloquear el event loop
+    "RUF",    # reglas propias de Ruff
+    "PERF",   # perflint: micro-optimizaciones
+]
+ignore = [
+    "E501",   # la longitud de línea la maneja el FORMATTER, no el linter
+]
+fixable = ["ALL"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.format]
+quote-style = "double"
+indent-style = "space"
+line-ending = "auto"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+addopts = "--cov=resthub --cov-report=term-missing"

@@ -1,0 +1,42 @@
+schema: spec-driven
+
+context: |
+  RestHub — restaurant platform monorepo. Backend apps/api live: FastAPI +
+  SQLModel + Alembic, Python 3.13 via UV, Ruff lint/format, pytest. Web
+  apps/web planned: Next.js + TypeScript + Tailwind. Postgres + Redis via
+  docker compose.
+
+rules:
+  proposal:
+    - Include rollback plan for risky changes
+  specs:
+    - Use Given/When/Then for scenarios
+    - Use RFC 2119 keywords (MUST, SHALL, SHOULD, MAY)
+  design:
+    - Include sequence diagrams for complex flows
+    - Document architecture decisions with rationale
+  tasks:
+    - Group by phase, use hierarchical numbering
+    - Keep tasks completable in one session
+  apply:
+    guidelines:
+      - Follow Ruff config (line-length 120, double quotes) in apps/api
+      - Follow application factory + router-per-resource pattern in src/resthub
+    tdd: true
+    test_command: "uv run pytest"
+  verify:
+    test_command: "uv run pytest"
+    build_command: ""
+    coverage_threshold: 0
+  archive:
+    - Warn before merging destructive deltas
+
+testing:
+  strict_tdd: true
+  test_command: "uv run pytest"
+  detected: "2026-08-07"
+  runner: "pytest >=8.3 (pytest-asyncio, httpx) via UV"
+  workdir: "apps/api"
+  coverage: false
+  integration: true
+  e2e: false
