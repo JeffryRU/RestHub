@@ -9,15 +9,16 @@ import { defineConfig, devices } from "@playwright/test";
  * (pnpm/Node) this test runner already uses, so it is genuinely
  * self-contained and reproducible. The backend is a separate Python/uv
  * process this config does not orchestrate — start it first, exactly as
- * documented in `README.md`'s "Local dev loop":
+ * documented in `apps/web/README.md`'s "Local dev loop (no Docker)"
+ * section (NOT the repo-root `README.md`, which does not cover this):
  *
  *   cd apps/api
  *   DATABASE_URL="sqlite:///<absolute-path>/mvp.db" uv run alembic upgrade head
  *   DATABASE_URL="sqlite:///<absolute-path>/mvp.db" uv run python -m scripts.seed
  *   DATABASE_URL="sqlite:///<absolute-path>/mvp.db" uv run uvicorn resthub.main:app --port 8000
  *
- * A CI pipeline for this suite must run those three commands (or an
- * equivalent migrated+seeded backend) before `pnpm --filter @resthub/web
+ * A CI pipeline for this suite must run those three commands (or provision
+ * an equivalent migrated+seeded backend) before `pnpm --filter @resthub/web
  * test:e2e`.
  */
 export default defineConfig({
