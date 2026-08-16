@@ -1,0 +1,14 @@
+{
+  "name": "resthub",
+  "private": true,
+  "packageManager": "pnpm@11.20.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev:web": "pnpm --filter @resthub/web dev",
+    "build:web": "pnpm --filter @resthub/web build",
+    "lint:web": "pnpm --filter @resthub/web lint",
+    "test:web": "pnpm --filter @resthub/web test"
+  }
+}
